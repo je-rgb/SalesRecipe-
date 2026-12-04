@@ -43,7 +43,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+/lib/
 lib64/
 parts/
 sdist/
@@ -65,7 +65,7 @@ wheels/
 *.h5
 *.pkl
 *.parquet
-data/
+/data/
 datasets/
 models/
 runs/

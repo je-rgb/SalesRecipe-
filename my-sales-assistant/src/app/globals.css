@@ -1,0 +1,142 @@
+@import "tailwindcss";
+
+:root {
+  /* 화면설계기준 v1.3 디자인 토큰 (2장) */
+  --navy-900: #14213D;
+  --navy-700: #1F3A68;
+  --side-text: #A9B4CC;
+  --primary: #2B59C3;
+  --primary-hover: #2349A3;
+  --primary-bg: #EEF2FB;
+  --text: #1A1D23;
+  --text-sub: #4B5563;
+  --text-mute: #6B7280;
+  --line: #E5E7EB;
+  --bg: #F6F7F9;
+  --surface: #FFFFFF;
+  --gray: #F1F3F6;
+  --disabled: #B8BEC8;
+  --ok: #1B6B45;
+  --ok-bg: #ECF7F1;
+  --warn: #8A5300;
+  --warn-bg: #FFF7E6;
+  --warn-line: #F2D7A6;
+  --err: #B42318;
+  --err-bg: #FEF3F2;
+  --err-line: #F6C9C4;
+  --highlight: #FFF1B8;
+
+  /* shadcn/ui 테마 변수 매핑 (2-1장) */
+  --background: var(--bg);
+  --foreground: var(--text);
+  --card: var(--surface);
+  --card-foreground: var(--text);
+  --popover: var(--surface);
+  --popover-foreground: var(--text);
+  --primary-foreground: #FFFFFF;
+  --muted: var(--gray);
+  --muted-foreground: var(--text-mute);
+  --border: var(--line);
+  --input: var(--line);
+  --ring: var(--primary);
+  --destructive: var(--err);
+  --destructive-foreground: #FFFFFF;
+  --sidebar: var(--navy-900);
+  --sidebar-foreground: var(--side-text);
+  --sidebar-accent: var(--navy-700);
+  --radius: 12px;
+
+  /* 글꼴·간격·모양 */
+  --font-kr: "Pretendard", var(--font-noto-sans-kr), "Noto Sans KR", sans-serif;
+  --fs-title: 24px;
+  --fs-h: 18px;
+  --fs-lead: 17px;
+  --fs-body: 15px;
+  --fs-small: 13px;
+  --fs-caption: 12px;
+  --lh: 1.6;
+  --radius-s: 8px;
+  --radius-m: 12px;
+  --radius-l: 16px;
+  --shadow: none;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-ok: var(--ok);
+  --color-ok-bg: var(--ok-bg);
+  --color-warn: var(--warn);
+  --color-warn-bg: var(--warn-bg);
+  --color-warn-line: var(--warn-line);
+  --color-err: var(--err);
+  --color-err-bg: var(--err-bg);
+  --color-err-line: var(--err-line);
+  --color-highlight: var(--highlight);
+  --font-sans: var(--font-kr);
+  --radius-sm: var(--radius-s);
+  --radius-md: var(--radius-m);
+  --radius-lg: var(--radius-l);
+}
+
+html,
+body {
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: var(--font-kr);
+  line-height: var(--lh);
+}
+
+/* 5-1 초점 표시: 키보드 이동 시 --primary 2px 테두리 + 바깥 2px 여백 */
+*:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* 로딩 점 3개 애니메이션 */
+@keyframes dotPulse {
+  0%, 80%, 100% {
+    opacity: 0.3;
+  }
+  40% {
+    opacity: 1;
+  }
+}
+
+.loading-dot-1 {
+  animation: dotPulse 1.2s infinite ease-in-out 0s;
+}
+.loading-dot-2 {
+  animation: dotPulse 1.2s infinite ease-in-out 0.2s;
+}
+.loading-dot-3 {
+  animation: dotPulse 1.2s infinite ease-in-out 0.4s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-spin {
+    animation: none !important;
+  }
+  .loading-dot-1,
+  .loading-dot-2,
+  .loading-dot-3 {
+    animation: none !important;
+    opacity: 0.75;
+  }
+}
