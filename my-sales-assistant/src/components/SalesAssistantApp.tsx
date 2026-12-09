@@ -19,7 +19,6 @@ import {
   resolveSampleAnswer,
 } from '@/lib/db';
 import type {
-  AnswerResponse,
   ChatItem,
   EvidenceItem,
   Product,
@@ -202,34 +201,12 @@ export function SalesAssistantApp() {
       chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     });
 
-    const fetchAnswer = async () => {
-      let response: AnswerResponse;
-      try {
-        const res = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            question: trimmed,
-            consultProductId,
-            lastProductId: currentLastProductId,
-          }),
-        });
-        if (res.ok) {
-          response = await res.json();
-        } else {
-          response = resolveSampleAnswer({
-            question: trimmed,
-            consultProductId,
-            lastProductId: currentLastProductId,
-          });
-        }
-      } catch {
-        response = resolveSampleAnswer({
-          question: trimmed,
-          consultProductId,
-          lastProductId: currentLastProductId,
-        });
-      }
+    pendingTimerRef.current = setTimeout(() => {
+      const response = resolveSampleAnswer({
+        question: trimmed,
+        consultProductId,
+        lastProductId: currentLastProductId,
+      });
 
       setConversation((prev) => [
         ...prev,
@@ -245,20 +222,10 @@ export function SalesAssistantApp() {
       setPrevLastProductId(currentLastProductId);
       if (response.appliedProduct) {
         setLastProductId(response.appliedProduct.id);
-      } else if (response.status === 'out_of_scope') {
-        // 타사 상품 언급으로 범위 밖 처리된 경우 다음 "그 상품" 연속 질문 처리를 위해 타사 상품 ID 기억
-        const normalized = trimmed.replace(/\s+/g, '');
-        const mentionedOther = products.find((p) => {
-          if (p.id === consultProductId) return false;
-          const candidates = [p.name.replace(/\s*\[샘플\]/g, ''), ...(p.aliases || [])];
-          return candidates.some((c) => normalized.includes(c.replace(/\s+/g, '')));
-        });
-        if (mentionedOther) {
-          setLastProductId(mentionedOther.id);
-        }
       }
 
       setIsLoading(false);
+      pendingTimerRef.current = null;
 
       recordLog('answer_rendered', {
         status: response.status,
@@ -266,13 +233,12 @@ export function SalesAssistantApp() {
         evidence: response.evidence,
       });
 
+      // 5-1: 답변이 나온 직후 새 답변 위치로 스크롤, 초점은 입력창 유지
       requestAnimationFrame(() => {
         chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         inputRef.current?.focus();
       });
-    };
-
-    fetchAnswer();
+    }, 650);
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
