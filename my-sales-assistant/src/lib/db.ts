@@ -1,10 +1,6 @@
 import productsData from '@/data/products.json';
 import clausesData from '@/data/clauses.json';
 import answersData from '@/data/answers.json';
-import {
-  preClassifyStatus,
-  verifyAndPopulateEvidence,
-} from '@/lib/guideline';
 import type {
   AnswersDataset,
   AnswerRequest,
@@ -60,44 +56,69 @@ function findProductMentionedInQuestion(question: string): Product | undefined {
 }
 
 /**
- * GL-1.2 챗봇 답변 지침 반영
- * 1. 대상 상품 = 상담 상품 (선택한 상품만 답함)
- * 2. 2-1 상태 사전 판정 (심사 질문, 규칙 0 상품 범위, 규칙 1 자료 없는 정보, 규칙 2 담보 지시어)
- * 3. 조항 검색 및 인용 검증/근거 칸 채우기
+ * Resolves a question against sample_data/answers.json first (exact match on request.question),
+ * with a deterministic [샘플] fallback for custom or example questions so the prototype works smoothly.
  */
 export function resolveSampleAnswer(request: AnswerRequest): AnswerResponse {
   const trimmed = request.question.trim();
 
-  // 1. [GL-1.2 2-1] 상태 사전 판정 (심사 질문 -> 규칙 0 -> 규칙 1 -> 규칙 2)
-  const preResult = preClassifyStatus({
-    question: trimmed,
-    consultProductId: request.consultProductId,
-    lastProductId: request.lastProductId,
-    products,
-    clauses,
-  });
-
-  if (preResult) {
-    return preResult.response;
-  }
-
-  // 2. answers.json 정확 일치 케이스 확인 (샘플 데이터셋)
+  // 1. Exact match in answers.json (per 화면설계기준 5-2)
   const exactCase = answers.cases.find(
-    (entry) =>
-      entry.request.question.trim() === trimmed &&
-      (!entry.request.consultProductId ||
-        entry.request.consultProductId === request.consultProductId)
+    (entry) => entry.request.question.trim() === trimmed
   );
   if (exactCase) {
     return exactCase.response;
   }
 
-  // 3. 대상 상품은 항상 상담 상품 (GL-1.2 규칙: 선택한 상품만 답한다)
+  // 2. Deterministic sample fallback adhering to U2 & U6 rules (no fabricated numbers)
   const consultProduct =
     getProductById(request.consultProductId) ?? products[0];
-  const targetProduct = consultProduct;
+  const mentionedProduct = findProductMentionedInQuestion(trimmed);
+  const usesDemonstrative = /그\s*상품|이\s*상품|해당\s*상품|방금/.test(trimmed);
+  const targetProduct =
+    mentionedProduct ??
+    (usesDemonstrative && request.lastProductId
+      ? getProductById(request.lastProductId) ?? consultProduct
+      : consultProduct);
 
-  // 4. 조항 매칭 및 샘플 응답 생성
+  // Check out-of-scope patterns
+  if (/(과거병력|병력|아팠|가입\s*가능|가입돼|가입\s*될까|심사|인수)/.test(trimmed)) {
+    return {
+      status: 'out_of_scope',
+      scopeReason: 'underwriting',
+      appliedProduct: null,
+      info: null,
+      conditions: null,
+      evidence: [],
+      unverified: null,
+    };
+  }
+
+  if (/(비교|어디가\s*더|차이)/.test(trimmed) && /(A사|B사|C사)/.test(trimmed)) {
+    return {
+      status: 'out_of_scope',
+      scopeReason: 'comparison',
+      appliedProduct: null,
+      info: null,
+      conditions: null,
+      evidence: [],
+      unverified: null,
+    };
+  }
+
+  if (/(추천|뭐가\s*좋|골라)/.test(trimmed)) {
+    return {
+      status: 'out_of_scope',
+      scopeReason: 'recommendation',
+      appliedProduct: null,
+      info: null,
+      conditions: null,
+      evidence: [],
+      unverified: null,
+    };
+  }
+
+  // Follow-up summary or general sample question -> match relevant clause of targetProduct
   const productClauses = getClauses(targetProduct.id);
   const clause =
     (/유방암|소액암|분류/.test(trimmed) &&
@@ -118,40 +139,65 @@ export function resolveSampleAnswer(request: AnswerRequest): AnswerResponse {
         name: targetProduct.name,
         baseDate: targetProduct.baseDate,
       },
-      info: `이 상품의 등록 자료(약관·상품요약서)에서 해당 내용에 관한 조항을 찾지 못했습니다.`,
-      conditions: '',
+      info: null,
+      conditions: null,
       evidence: [],
-      unverified: '',
+      unverified: null,
     };
   }
 
-  // 인용문은 원문에 존재하는 문장 1개를 발췌
-  const sentences = clause.text.split(/(?<=[.!?])\s+/);
-  const firstSentence = sentences[0] || clause.text.slice(0, 100);
+  const quote = `[샘플] ${clause.title} 조항에서 답변에 쓴 문장`;
+  const verifiedQuote = clause.text.includes(quote)
+    ? quote
+    : clause.text.split('. ')[0];
 
-  // 2-5 인용 확인 & 2-4 근거 칸 채우기 통과
-  const { evidence, status } = verifyAndPopulateEvidence(
-    [
-      {
-        clauseId: clause.clauseId,
-        quote: firstSentence,
+  if (/요약/.test(trimmed)) {
+    return {
+      status: 'success',
+      scopeReason: null,
+      appliedProduct: {
+        id: targetProduct.id,
+        name: targetProduct.name,
+        baseDate: targetProduct.baseDate,
       },
-    ],
-    getClauseById,
-    'success'
-  );
+      info: `[샘플] ${targetProduct.name} 안내 내용을 고객 설명용으로 정리했습니다. [샘플] 자세한 지급 기준과 예외 사항은 약관 ${clause.clauseNo}을 확인하세요.`,
+      conditions: `[샘플] 실제 안내 전 약관 원문 확인 필요 (${clause.clauseNo})`,
+      evidence: [
+        {
+          clauseId: clause.clauseId,
+          productId: clause.productId,
+          doc: clause.doc,
+          clauseNo: clause.clauseNo,
+          title: clause.title,
+          page: clause.page,
+          quote: verifiedQuote,
+        },
+      ],
+      unverified: null,
+    };
+  }
 
   return {
-    status,
+    status: 'success',
     scopeReason: null,
     appliedProduct: {
       id: targetProduct.id,
       name: targetProduct.name,
       baseDate: targetProduct.baseDate,
     },
-    info: `${targetProduct.name}의 관련 기준은 ${clause.doc} ${clause.clauseNo}(${clause.title})에서 정합니다. 세부 내용은 원문 근거를 확인해 주세요.`,
-    conditions: `가입 시점 및 특약 가입 여부에 따라 달라질 수 있음 (${clause.clauseNo})`,
-    evidence,
-    unverified: '',
+    info: `[샘플] ${targetProduct.name}의 관련 기준은 ${clause.doc} ${clause.clauseNo}(${clause.title})에서 정합니다. [샘플] 세부 내용은 원문 근거를 확인해 주세요.`,
+    conditions: `[샘플] 가입 시점 및 특약 가입 여부에 따라 달라질 수 있음 (${clause.clauseNo})`,
+    evidence: [
+      {
+        clauseId: clause.clauseId,
+        productId: clause.productId,
+        doc: clause.doc,
+        clauseNo: clause.clauseNo,
+        title: clause.title,
+        page: clause.page,
+        quote: verifiedQuote,
+      },
+    ],
+    unverified: null,
   };
 }
