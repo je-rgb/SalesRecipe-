@@ -47,7 +47,8 @@ export function ClausesViewer({
         c.title.toLowerCase().includes(q) ||
         c.text.toLowerCase().includes(q) ||
         c.clauseNo.toLowerCase().includes(q) ||
-        c.doc.toLowerCase().includes(q)
+        c.doc.toLowerCase().includes(q) ||
+        (c.section && c.section.toLowerCase().includes(q))
     );
   }, [productClauses, searchQuery]);
 
@@ -160,7 +161,7 @@ export function ClausesViewer({
                 )}
                 {pdfNotice && (
                   <span className="text-[12px] text-[var(--text-mute)]">
-                    {selectedProduct.pdfUrl} (샘플 단계 안내)
+                    {selectedProduct.pdfUrl} (참고용 PDF 주소)
                   </span>
                 )}
               </div>
@@ -219,11 +220,18 @@ export function ClausesViewer({
                               'rounded-[6px] px-2 py-0.5 text-[12px] font-medium',
                               clause.doc === '특별약관'
                                 ? 'bg-[var(--primary-bg)] text-[var(--primary)]'
+                                : clause.doc === '상품요약서'
+                                ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
                                 : 'bg-[var(--gray)] text-[var(--text-sub)]'
                             )}
                           >
                             {clause.doc}
                           </span>
+                          {clause.section && (
+                            <span className="text-[13px] font-medium text-[var(--text-sub)]">
+                              {clause.section} ·
+                            </span>
+                          )}
                           <span className="text-[15px] font-semibold text-[var(--text)]">
                             {clause.clauseNo} {clause.title}
                           </span>

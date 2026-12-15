@@ -1,89 +1,61 @@
 [
   {
     "id": "P01",
-    "company": "A사",
-    "name": "A사 암보험 [샘플]",
+    "company": "교보생명",
+    "name": "교보통합암보험(무배당)",
     "aliases": [
-      "A사 암보험",
-      "A사 암"
+      "교보 암보험",
+      "교보통합암",
+      "교보"
     ],
-    "version": "2026.10",
-    "baseDate": "2026-10-01",
-    "salePeriod": "2026.10~",
+    "version": "2026.06",
+    "baseDate": "2026-06-29",
+    "salePeriod": "2026.06.29~",
     "docs": [
       "보통약관",
       "특별약관",
       "상품요약서"
     ],
-    "pdfUrl": "[샘플] 공시실 PDF 주소"
+    "pdfUrl": "https://www.kyobo.com/dgt/web/product-official/all-product/search"
   },
   {
     "id": "P02",
-    "company": "A사",
-    "name": "A사 암보험 [샘플] (이전 판매분)",
+    "company": "현대해상",
+    "name": "무배당 현대해상두배받는암보험(Hi2607)",
     "aliases": [
-      "A사 암보험 이전"
+      "현대해상 암보험",
+      "두배받는암보험",
+      "현대해상",
+      "현대"
     ],
-    "version": "2026.04",
-    "baseDate": "2026-04-01",
-    "salePeriod": "2026.04~2026.09",
+    "version": "2026.07",
+    "baseDate": "2026-07-01",
+    "salePeriod": "2026.07.01~",
     "docs": [
       "보통약관",
       "특별약관",
       "상품요약서"
     ],
-    "pdfUrl": "[샘플] 공시실 PDF 주소"
+    "pdfUrl": "https://www.hi.co.kr/serviceAction.do?view=bin/PA/03/HHPA03021M"
   },
   {
     "id": "P03",
-    "company": "A사",
-    "name": "A사 간편암보험 [샘플]",
+    "company": "KB손해보험",
+    "name": "KB 9회주는 암보험Plus(무배당)(26.07)",
     "aliases": [
-      "A사 간편암",
-      "간편암"
+      "KB 암보험",
+      "9회주는 암보험",
+      "KB손해보험",
+      "KB"
     ],
-    "version": "2026.10",
-    "baseDate": "2026-10-01",
-    "salePeriod": "2026.10~",
-    "docs": [
-      "보통약관"
-    ],
-    "pdfUrl": "[샘플] 공시실 PDF 주소"
-  },
-  {
-    "id": "P04",
-    "company": "B사",
-    "name": "B사 암보험 [샘플]",
-    "aliases": [
-      "B사 암보험",
-      "B사 암"
-    ],
-    "version": "2026.09",
-    "baseDate": "2026-09-01",
-    "salePeriod": "2026.09~",
+    "version": "2026.08",
+    "baseDate": "2026-08-01",
+    "salePeriod": "2026.08.01~",
     "docs": [
       "보통약관",
       "특별약관",
       "상품요약서"
     ],
-    "pdfUrl": "[샘플] 공시실 PDF 주소"
-  },
-  {
-    "id": "P05",
-    "company": "C사",
-    "name": "C사 암보험 [샘플]",
-    "aliases": [
-      "C사 암보험",
-      "C사 암"
-    ],
-    "version": "2026.10",
-    "baseDate": "2026-10-01",
-    "salePeriod": "2026.10~",
-    "docs": [
-      "보통약관",
-      "특별약관",
-      "상품요약서"
-    ],
-    "pdfUrl": "[샘플] 공시실 PDF 주소"
+    "pdfUrl": "https://www.kbinsure.co.kr/CG802030001.ec"
   }
 ]

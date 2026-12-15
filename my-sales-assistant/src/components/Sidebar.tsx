@@ -59,10 +59,9 @@ export function Sidebar({ activeMenu, onSelectMenu }: SidebarProps) {
         </nav>
       </div>
 
-      {/* 아래쪽 샘플 데이터 + 버전 (최소 12px) */}
+      {/* 아래쪽 약관 데이터 + 버전 (최소 12px) */}
       <div className="flex flex-col items-center gap-0.5 px-2 text-center text-[12px] leading-snug text-[var(--side-text)]">
-        <span>샘플 데이터</span>
-        <span>v0.1</span>
+        <span>약관 데이터 v2 1차 범위</span>
       </div>
     </aside>
   );

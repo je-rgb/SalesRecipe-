@@ -16,8 +16,8 @@ import {
   getProducts,
   getSampleCases,
   getScopeMessages,
-  resolveSampleAnswer,
 } from '@/lib/db';
+import type { AnswerResponseWithMeta } from '@/app/api/answer/route';
 import type {
   ChatItem,
   EvidenceItem,
@@ -28,7 +28,7 @@ import type {
 import { Sidebar, type ActiveMenu } from '@/components/Sidebar';
 import { ProductSelectModal } from '@/components/ProductSelectModal';
 import { AnswerCard } from '@/components/AnswerCard';
-import { EvidencePanel } from '@/components/EvidencePanel';
+import { EvidencePanel, type EvidenceView } from '@/components/EvidencePanel';
 import { ClausesViewer } from '@/components/ClausesViewer';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -67,15 +67,22 @@ export function SalesAssistantApp() {
   // 오른쪽 원문 패널 상태
   const [activeEvidence, setActiveEvidence] =
     React.useState<EvidenceItem | null>(null);
+  // 전체 원문 보기: 열린 답변 카드의 근거 묶음과 지금 보는 표시 위치(패널과 넓은 화면이 같이 쓴다)
+  const [evidenceView, setEvidenceView] = React.useState<EvidenceView | null>(null);
+  const evidenceViewSeq = React.useRef(0);
+  const [focus, setFocus] = React.useState({ key: '', seq: 0 });
+  const closeEvidence = () => {
+    setActiveEvidence(null);
+    setEvidenceView(null);
+  };
 
   // 시험용 기록 (?test=1)
   const [logEvents, setLogEvents] = React.useState<TestLogEvent[]>([]);
 
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const chatBottomRef = React.useRef<HTMLDivElement>(null);
-  const pendingTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(
-    null
-  );
+  const abortControllerRef = React.useRef<AbortController | null>(null);
+  const timeoutIdRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
   const messageIdSeqRef = React.useRef(1);
 
   const nextId = (prefix: string) => {
@@ -87,22 +94,26 @@ export function SalesAssistantApp() {
   // Esc 키로 팝업 닫기 → 원문 패널 닫기 (화면설계기준 5-1)
   React.useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
       if (isProductModalOpen) {
         setIsProductModalOpen(false);
       } else if (activeEvidence) {
         setActiveEvidence(null);
+        setEvidenceView(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isProductModalOpen, activeEvidence]);
 
-  // 타이머 정리
+  // 타이머 및 진행 중 요청 정리
   React.useEffect(() => {
     return () => {
-      if (pendingTimerRef.current) {
-        clearTimeout(pendingTimerRef.current);
+      if (timeoutIdRef.current) {
+        clearTimeout(timeoutIdRef.current);
+      }
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort('unmount');
       }
     };
   }, []);
@@ -161,7 +172,7 @@ export function SalesAssistantApp() {
   };
 
   // 질문 전송
-  const submitQuestion = (rawQuestion: string) => {
+  const submitQuestion = async (rawQuestion: string) => {
     if (!selectedProduct || isLoading) return;
 
     const trimmed = rawQuestion.trim();
@@ -201,12 +212,61 @@ export function SalesAssistantApp() {
       chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
     });
 
-    pendingTimerRef.current = setTimeout(() => {
-      const response = resolveSampleAnswer({
-        question: trimmed,
-        consultProductId,
-        lastProductId: currentLastProductId,
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    // 클라이언트 타임아웃 35초 (서버 30초 컷오프 고려)
+    timeoutIdRef.current = setTimeout(() => {
+      controller.abort('timeout');
+    }, 35000);
+
+    try {
+      const res = await fetch('/api/answer', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          consultProductId,
+          lastProductId: currentLastProductId,
+          question: trimmed,
+        }),
+        signal: controller.signal,
       });
+
+      if (timeoutIdRef.current) {
+        clearTimeout(timeoutIdRef.current);
+        timeoutIdRef.current = null;
+      }
+
+      let data: AnswerResponseWithMeta;
+      if (!res.ok) {
+        try {
+          data = await res.json();
+        } catch {
+          data = {
+            status: 'error',
+            scopeReason: null,
+            appliedProduct: null,
+            info: null,
+            conditions: null,
+            evidence: [],
+            unverified: null,
+            meta: {
+              requestId: '',
+              totalLatencyMs: 0,
+              retrievedClauses: [],
+            },
+          };
+        }
+      } else {
+        data = await res.json();
+      }
+
+      // 사용자가 이미 [중단]을 누른 경우 늦게 온 응답 무시
+      if (controller.signal.aborted) {
+        return;
+      }
+
+      abortControllerRef.current = null;
 
       setConversation((prev) => [
         ...prev,
@@ -214,31 +274,83 @@ export function SalesAssistantApp() {
           id: nextId('assistant'),
           type: 'assistant',
           question: trimmed,
-          response,
+          response: data,
           isCollapsed: false,
         },
       ]);
 
       setPrevLastProductId(currentLastProductId);
-      if (response.appliedProduct) {
-        setLastProductId(response.appliedProduct.id);
+      if (data.appliedProduct) {
+        setLastProductId(data.appliedProduct.id);
       }
 
       setIsLoading(false);
-      pendingTimerRef.current = null;
 
       recordLog('answer_rendered', {
-        status: response.status,
-        response,
-        evidence: response.evidence,
+        status: data.status,
+        requestId: data.meta?.requestId,
+        response: data,
+        evidence: data.evidence,
       });
 
-      // 5-1: 답변이 나온 직후 새 답변 위치로 스크롤, 초점은 입력창 유지
       requestAnimationFrame(() => {
         chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
         inputRef.current?.focus();
       });
-    }, 650);
+    } catch {
+      if (timeoutIdRef.current) {
+        clearTimeout(timeoutIdRef.current);
+        timeoutIdRef.current = null;
+      }
+
+      // 사용자가 직접 [중단]을 눌러 취소된 경우는 handleCancelLoading에서 처리
+      if (controller.signal.aborted && controller.signal.reason !== 'timeout') {
+        return;
+      }
+
+      abortControllerRef.current = null;
+
+      // 네트워크 오류 / 타임아웃 / 파싱 실패 등: 06 4장 표준 오류 상태
+      const errorResponse: AnswerResponseWithMeta = {
+        status: 'error',
+        scopeReason: null,
+        appliedProduct: null,
+        info: null,
+        conditions: null,
+        evidence: [],
+        unverified: null,
+        meta: {
+          requestId: '',
+          totalLatencyMs: 0,
+          retrievedClauses: [],
+        },
+      };
+
+      setConversation((prev) => [
+        ...prev,
+        {
+          id: nextId('assistant'),
+          type: 'assistant',
+          question: trimmed,
+          response: errorResponse,
+          isCollapsed: false,
+        },
+      ]);
+
+      setIsLoading(false);
+
+      recordLog('answer_rendered', {
+        status: 'error',
+        requestId: '',
+        response: errorResponse,
+        evidence: [],
+      });
+
+      requestAnimationFrame(() => {
+        chatBottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+        inputRef.current?.focus();
+      });
+    }
   };
 
   const handleFormSubmit = (e: React.FormEvent) => {
@@ -249,6 +361,8 @@ export function SalesAssistantApp() {
   const handleTextareaKeyDown = (
     e: React.KeyboardEvent<HTMLTextAreaElement>
   ) => {
+    // 한글을 조합하는 중의 Enter는 글자를 확정하는 키라 보내지 않는다(맥·윈도우 입력기 공통)
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       // 5-1: 처리 중이면 보내지 않고 그대로 둠
@@ -259,9 +373,13 @@ export function SalesAssistantApp() {
 
   // 로딩 중 [중단] (화면 11·12)
   const handleCancelLoading = () => {
-    if (pendingTimerRef.current) {
-      clearTimeout(pendingTimerRef.current);
-      pendingTimerRef.current = null;
+    if (timeoutIdRef.current) {
+      clearTimeout(timeoutIdRef.current);
+      timeoutIdRef.current = null;
+    }
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort('user_cancel');
+      abortControllerRef.current = null;
     }
     setIsLoading(false);
 
@@ -327,10 +445,13 @@ export function SalesAssistantApp() {
   };
 
   // 원문 보기 (U4·U7)
-  const handleOpenEvidence = (evidence: EvidenceItem) => {
+  const handleOpenEvidence = (evidence: EvidenceItem, group: EvidenceItem[], more: EvidenceItem[]) => {
     setActiveEvidence(evidence);
+    setEvidenceView((prev) => (prev && prev.group === group ? prev : { id: ++evidenceViewSeq.current, group, more }));
+    setFocus((f) => ({ key: evidence.clauseId, seq: f.seq + 1 }));
     recordLog('evidence_opened', {
       clauseId: evidence.clauseId,
+      kind: evidence.moreOnly ? 'more' : evidence.relatedOnly ? 'related' : 'cited',
     });
   };
 
@@ -544,7 +665,7 @@ export function SalesAssistantApp() {
                               consultProduct={selectedProduct}
                               scopeMessages={scopeMessages}
                               isCollapsed={item.isCollapsed}
-                              activeClauseId={activeEvidence?.clauseId ?? null}
+                              activeEvidence={activeEvidence}
                               onToggleCollapse={() =>
                                 handleToggleCollapse(item.id)
                               }
@@ -735,7 +856,11 @@ export function SalesAssistantApp() {
               activeEvidence={activeEvidence}
               activeClause={activeClause}
               activeClauseProduct={activeClauseProduct}
-              onCloseClause={() => setActiveEvidence(null)}
+              evidenceView={evidenceView}
+              focusKey={focus.key}
+              focusSeq={focus.seq}
+              onFocusMark={(key) => setFocus((f) => ({ key, seq: f.seq + 1 }))}
+              onCloseClause={closeEvidence}
               onGoToClauseViewer={handleOpenClauseViewer}
             />
           </div>

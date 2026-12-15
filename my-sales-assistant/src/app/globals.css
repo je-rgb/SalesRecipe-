@@ -140,3 +140,12 @@ body {
     opacity: 0.75;
   }
 }
+
+/* 전체 원문 보기: 이동한 표시를 잠깐 깜빡여 알려 준다 */
+@keyframes clauseMarkFlash {
+  0%, 100% { box-shadow: 0 0 0 0 transparent; }
+  25%, 75% { box-shadow: 0 0 0 4px var(--primary); }
+}
+.clause-mark-flash {
+  animation: clauseMarkFlash 1s ease-in-out;
+}

@@ -67,7 +67,28 @@ export function resolveSampleAnswer(request: AnswerRequest): AnswerResponse {
     (entry) => entry.request.question.trim() === trimmed
   );
   if (exactCase) {
-    return exactCase.response;
+    const rawApplied = exactCase.response.appliedProduct;
+    let validProduct: Product | undefined;
+    let skipExactCase = false;
+    if (rawApplied && rawApplied.id) {
+      validProduct = getProductById(rawApplied.id);
+      if (!validProduct) {
+        // appliedProduct가 지금 products.json에 없는 상품(P04, P05 등)을 가리키는 사례는 건너뛰고 대체 응답 사용
+        skipExactCase = true;
+      }
+    }
+    if (!skipExactCase) {
+      return {
+        ...exactCase.response,
+        appliedProduct: validProduct
+          ? {
+              id: validProduct.id,
+              name: validProduct.name,
+              baseDate: validProduct.baseDate,
+            }
+          : (rawApplied ? null : null),
+      };
+    }
   }
 
   // 2. Deterministic sample fallback adhering to U2 & U6 rules (no fabricated numbers)
@@ -118,86 +139,18 @@ export function resolveSampleAnswer(request: AnswerRequest): AnswerResponse {
     };
   }
 
-  // Follow-up summary or general sample question -> match relevant clause of targetProduct
-  const productClauses = getClauses(targetProduct.id);
-  const clause =
-    (/유방암|소액암|분류/.test(trimmed) &&
-      (productClauses.find((c) => c.doc === '특별약관') ??
-        productClauses.find((c) => c.title.includes('암 분류표')))) ||
-    (/면책|지급하지\s*않/.test(trimmed) &&
-      productClauses.find((c) => c.title.includes('지급하지 않는 사유'))) ||
-    (/보장|언제부터|개시/.test(trimmed) &&
-      productClauses.find((c) => c.title.includes('보장개시일'))) ||
-    productClauses[0];
-
-  if (!clause) {
-    return {
-      status: 'no_data',
-      scopeReason: null,
-      appliedProduct: {
-        id: targetProduct.id,
-        name: targetProduct.name,
-        baseDate: targetProduct.baseDate,
-      },
-      info: null,
-      conditions: null,
-      evidence: [],
-      unverified: null,
-    };
-  }
-
-  const quote = `[샘플] ${clause.title} 조항에서 답변에 쓴 문장`;
-  const verifiedQuote = clause.text.includes(quote)
-    ? quote
-    : clause.text.split('. ')[0];
-
-  if (/요약/.test(trimmed)) {
-    return {
-      status: 'success',
-      scopeReason: null,
-      appliedProduct: {
-        id: targetProduct.id,
-        name: targetProduct.name,
-        baseDate: targetProduct.baseDate,
-      },
-      info: `[샘플] ${targetProduct.name} 안내 내용을 고객 설명용으로 정리했습니다. [샘플] 자세한 지급 기준과 예외 사항은 약관 ${clause.clauseNo}을 확인하세요.`,
-      conditions: `[샘플] 실제 안내 전 약관 원문 확인 필요 (${clause.clauseNo})`,
-      evidence: [
-        {
-          clauseId: clause.clauseId,
-          productId: clause.productId,
-          doc: clause.doc,
-          clauseNo: clause.clauseNo,
-          title: clause.title,
-          page: clause.page,
-          quote: verifiedQuote,
-        },
-      ],
-      unverified: null,
-    };
-  }
-
+  // 그 밖의 대체 응답: 실제 조항을 근거로 붙이지 않고 샘플 모드 안내 문구 반환
   return {
-    status: 'success',
+    status: 'unverified',
     scopeReason: null,
     appliedProduct: {
       id: targetProduct.id,
       name: targetProduct.name,
       baseDate: targetProduct.baseDate,
     },
-    info: `[샘플] ${targetProduct.name}의 관련 기준은 ${clause.doc} ${clause.clauseNo}(${clause.title})에서 정합니다. [샘플] 세부 내용은 원문 근거를 확인해 주세요.`,
-    conditions: `[샘플] 가입 시점 및 특약 가입 여부에 따라 달라질 수 있음 (${clause.clauseNo})`,
-    evidence: [
-      {
-        clauseId: clause.clauseId,
-        productId: clause.productId,
-        doc: clause.doc,
-        clauseNo: clause.clauseNo,
-        title: clause.title,
-        page: clause.page,
-        quote: verifiedQuote,
-      },
-    ],
+    info: '[샘플] 샘플 모드에서는 이 질문의 답을 만들지 않습니다. 실제 답변은 ANSWER_MODE=rag로 확인해 주세요.',
+    conditions: null,
+    evidence: [],
     unverified: null,
   };
 }
