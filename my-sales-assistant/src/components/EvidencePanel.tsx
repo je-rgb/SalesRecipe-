@@ -1,41 +1,45 @@
 'use client';
 
 import * as React from 'react';
-import { BookOpen, ExternalLink, X } from 'lucide-react';
+import { BookOpen, ExternalLink, Maximize2, X } from 'lucide-react';
 import type { Clause, EvidenceItem, Product } from '@/types/sales';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { buildClauseDocument } from '@/lib/full-clause-view';
+import { ClauseDocumentView, ClauseLegend, MarkNav } from '@/components/ClauseDocumentView';
+import { FullClauseOverlay } from '@/components/FullClauseOverlay';
+
+/** 지금 열린 답변 카드의 근거 묶음. id가 같으면 같은 카드다 */
+export interface EvidenceView {
+  id: number;
+  group: EvidenceItem[];
+  more: EvidenceItem[];
+}
 
 interface EvidencePanelProps {
   selectedProduct: Product | null;
   activeEvidence: EvidenceItem | null;
   activeClause: Clause | null;
   activeClauseProduct: Product | null;
+  evidenceView: EvidenceView | null;
+  focusKey: string;
+  focusSeq: number;
+  onFocusMark: (key: string) => void;
   onCloseClause: () => void;
   onGoToClauseViewer: (productId?: string) => void;
 }
 
-function HighlightedClauseText({
-  text,
-  quote,
-}: {
-  text: string;
-  quote: string;
-}) {
-  if (!quote || !text.includes(quote)) {
-    return <span>{text}</span>;
-  }
-  const idx = text.indexOf(quote);
-  const before = text.slice(0, idx);
-  const after = text.slice(idx + quote.length);
-  return (
-    <span>
-      {before}
-      <mark className="rounded-[4px] bg-[var(--highlight)] px-1 py-0.5 font-semibold text-[var(--text)]">
-        {quote}
-      </mark>
-      {after}
-    </span>
+// 1280px(xl) 이상이면 오른쪽 고정 패널, 미만이면 서랍. 한쪽만 그려 긴 원문을 두 번 만들지 않는다
+const WIDE_QUERY = '(min-width: 1280px)';
+function useIsWide() {
+  return React.useSyncExternalStore(
+    (cb) => {
+      const m = window.matchMedia(WIDE_QUERY);
+      m.addEventListener('change', cb);
+      return () => m.removeEventListener('change', cb);
+    },
+    () => window.matchMedia(WIDE_QUERY).matches,
+    () => false
   );
 }
 
@@ -44,21 +48,36 @@ export function EvidencePanel({
   activeEvidence,
   activeClause,
   activeClauseProduct,
+  evidenceView,
+  focusKey,
+  focusSeq,
+  onFocusMark,
   onCloseClause,
   onGoToClauseViewer,
 }: EvidencePanelProps) {
+  const isWide = useIsWide();
+  // 넓게 보기를 연 답변 카드의 id. 다른 카드·닫기로 바뀌면 자동으로 꺼진다
+  const [wideFor, setWideFor] = React.useState<number | null>(null);
+  const scrollRef = React.useRef<HTMLDivElement>(null);
   const [pdfNoticeClauseId, setPdfNoticeClauseId] = React.useState<
     string | null
   >(null);
 
   const pdfNotice =
-    Boolean(activeClause) && pdfNoticeClauseId === activeClause?.clauseId;
+    Boolean(activeClauseProduct) && pdfNoticeClauseId === activeClauseProduct?.id;
   const isClauseOpen = Boolean(
-    activeClause && activeEvidence && activeClauseProduct
+    activeClause && activeEvidence && activeClauseProduct && evidenceView
   );
+  const productId = activeClauseProduct?.id ?? '';
+  // 상품 전체 조항과 표시 위치. 답변 카드(또는 상품)가 바뀔 때만 다시 계산한다
+  const doc = React.useMemo(
+    () => (evidenceView && productId ? buildClauseDocument(productId, evidenceView.group, evidenceView.more) : null),
+    [evidenceView, productId]
+  );
+  const showWide = isWide && isClauseOpen && wideFor === evidenceView?.id;
 
   const renderPanelContent = () => {
-    if (!isClauseOpen || !activeClause || !activeEvidence || !activeClauseProduct) {
+    if (!isClauseOpen || !doc || !evidenceView || !activeClauseProduct) {
       return (
         <div className="flex h-full flex-col justify-between p-6">
           <div className="space-y-4">
@@ -97,48 +116,47 @@ export function EvidencePanel({
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-1">
               <h2 className="text-[16px] font-bold text-[var(--text)]">
-                {activeClauseProduct.name} · {activeClause.doc}
+                {activeClauseProduct.name} · 약관 전체
               </h2>
               <p className="text-[12px] text-[var(--text-sub)]">
                 버전 {activeClauseProduct.version} · 기준일{' '}
-                {activeClauseProduct.baseDate} · {activeClause.page}쪽
+                {activeClauseProduct.baseDate}
               </p>
               <p className="text-[12px] text-[var(--text-mute)]">
                 출처: {activeClauseProduct.company} 공시실 (공개 자료)
               </p>
             </div>
-            <Button variant="outline" size="sm" onClick={onCloseClause}>
-              <X className="h-4 w-4" aria-hidden="true" />
-              <span>닫기</span>
-            </Button>
+            <div className="flex shrink-0 items-center gap-1.5">
+              {/* 1280px 미만 서랍은 이미 화면 대부분을 덮으므로 넓게 보기를 숨긴다 */}
+              {isWide && (
+                <Button variant="outline" size="sm" onClick={() => setWideFor(evidenceView.id)}>
+                  <Maximize2 className="h-4 w-4" aria-hidden="true" />
+                  <span>넓게 보기</span>
+                </Button>
+              )}
+              <Button variant="outline" size="sm" onClick={onCloseClause}>
+                <X className="h-4 w-4" aria-hidden="true" />
+                <span>닫기</span>
+              </Button>
+            </div>
+          </div>
+          <div className="mt-3">
+            <MarkNav doc={doc} focusKey={focusKey} onFocus={onFocusMark} />
           </div>
         </div>
 
-        {/* 조항 본문 */}
-        <div className="flex-1 space-y-4 overflow-y-auto p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="text-[15px] font-bold text-[var(--text)]">
-              {activeClause.clauseNo}({activeClause.title})
-            </h3>
-          </div>
-
-          <div className="rounded-[12px] border border-[var(--line)] bg-[var(--bg)] p-4 text-[15px] leading-[1.7] whitespace-pre-wrap text-[var(--text)]">
-            <HighlightedClauseText
-              text={activeClause.text}
-              quote={activeEvidence.quote}
-            />
-          </div>
+        {/* 상품 전체 조항 (표시가 있는 조항만 펼침) */}
+        <div ref={scrollRef} data-panel-scroll className="flex-1 overflow-y-auto">
+          <ClauseDocumentView key={evidenceView.id} doc={doc} focusKey={focusKey} focusSeq={focusSeq} scrollRef={scrollRef} />
         </div>
 
         {/* 하단 범례 + PDF 링크 */}
         <div className="space-y-2.5 border-t border-[var(--line)] bg-[var(--surface)] px-5 py-4">
-          <div className="flex items-center gap-2 text-[12px] text-[var(--text-sub)]">
-            <span
-              className="inline-block h-3.5 w-3.5 rounded-[3px] border border-[var(--warn-line)] bg-[var(--highlight)]"
-              aria-hidden="true"
-            />
-            <span>노란 표시: 답변에 사용한 문장</span>
-          </div>
+          <ClauseLegend
+            doc={doc}
+            hasEvidence={evidenceView.group.length > 0}
+            hasReviewed={doc.clauses.some((c) => c.reviewed)}
+          />
 
           {isRealPdfUrl ? (
             <a
@@ -156,7 +174,7 @@ export function EvidencePanel({
                 variant="outline"
                 size="sm"
                 onClick={() =>
-                  setPdfNoticeClauseId(activeClause.clauseId)
+                  setPdfNoticeClauseId(activeClauseProduct.id)
                 }
               >
                 <ExternalLink className="h-4 w-4" aria-hidden="true" />
@@ -164,7 +182,7 @@ export function EvidencePanel({
               </Button>
               {pdfNotice && (
                 <p className="text-[12px] text-[var(--text-mute)]">
-                  {activeClauseProduct.pdfUrl} (샘플 단계에서는 외부 PDF 대신 조항 원문을 표시합니다.)
+                  {activeClauseProduct.pdfUrl} (조항 원문을 표시 중이며 PDF 주소는 참고용입니다.)
                 </p>
               )}
             </div>
@@ -181,11 +199,11 @@ export function EvidencePanel({
         aria-label="원문 근거 패널"
         className="hidden h-full shrink-0 border-l border-[var(--line)] bg-[var(--surface)] xl:block xl:w-[360px] min-[1400px]:w-[448px]"
       >
-        {renderPanelContent()}
+        {isWide && renderPanelContent()}
       </aside>
 
       {/* 1280px 미만: 조항이 열렸을 때 오른쪽 서랍으로 표시 */}
-      {isClauseOpen && (
+      {isClauseOpen && !isWide && (
         <div className="fixed inset-0 z-40 flex justify-end bg-black/30 xl:hidden">
           <div
             className="flex-1"
@@ -201,6 +219,19 @@ export function EvidencePanel({
             {renderPanelContent()}
           </aside>
         </div>
+      )}
+
+      {showWide && doc && evidenceView && activeClauseProduct && (
+        <FullClauseOverlay
+          product={activeClauseProduct}
+          doc={doc}
+          group={evidenceView.group}
+          hasReviewed={doc.clauses.some((c) => c.reviewed)}
+          focusKey={focusKey}
+          focusSeq={focusSeq}
+          onFocus={onFocusMark}
+          onBack={() => setWideFor(null)}
+        />
       )}
     </>
   );

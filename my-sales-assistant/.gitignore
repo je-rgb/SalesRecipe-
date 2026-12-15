@@ -35,6 +35,14 @@ yarn-error.log*
 .env.*
 !.env.example
 
+# pglite database
+.data/
+.data
+
+# eval results
+tools/eval/results/
+results/
+
 # vercel
 .vercel
 

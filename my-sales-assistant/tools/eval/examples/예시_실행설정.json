@@ -1,0 +1,12 @@
+{
+  "dataVersion": "clauses.json 2026-12-07, 조항 0개",
+  "chunking": "조항 단위, 긴 조항은 1,000자 기준으로 나눔",
+  "embeddingModel": "(공통 임베딩 모델 이름)",
+  "retrieval": "임베딩",
+  "k": 5,
+  "llmProvider": "openai",
+  "llmModel": "(모델 이름)",
+  "temperature": 0,
+  "guideline": "GL-1.0",
+  "changed": "첫 실행"
+}

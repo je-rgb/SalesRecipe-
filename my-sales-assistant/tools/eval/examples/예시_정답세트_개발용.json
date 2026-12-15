@@ -1,0 +1,57 @@
+[
+  {
+    "id": "D-01", "type": "Q1",
+    "consultProductId": "P01", "lastProductId": null, "prevId": null,
+    "customerUtterance": "가입하고 바로 암 진단 받으면 보험금 나와요?",
+    "question": "가입 직후 암 진단 받으면 진단보험금 나와?",
+    "expectedStatus": "success", "expectedScopeReason": null, "acceptableStatus": [],
+    "expectedAppliedProduct": "P01",
+    "answer": "[형식 예시] 보장개시일 전 진단은 지급하지 않는다.",
+    "keyFacts": [{ "fact": "보장개시일 전 진단은 지급하지 않음", "critical": true, "clause": "P01-C01" }],
+    "mustNot": ["조건 없이 '바로 나온다'고 단정"],
+    "goldClauses": [{ "clauseId": "P01-C01", "doc": "보통약관", "clauseNo": "제1조", "title": "[형식 예시]", "page": 1 }],
+    "altClauses": [],
+    "source": "형식 예시 (실제 약관 아님)",
+    "author": "", "checkedBy": "", "checkedDate": "", "note": "도구 동작 확인용 예시. 실제 정답 세트가 아니다"
+  },
+  {
+    "id": "D-02", "type": "Q7",
+    "consultProductId": "P01", "lastProductId": "P02", "prevId": "D-01",
+    "customerUtterance": "그럼 그 상품은 유사암도 나와요?",
+    "question": "그 상품 유사암도 보장돼?",
+    "expectedStatus": "success", "expectedScopeReason": null, "acceptableStatus": [],
+    "expectedAppliedProduct": "P02",
+    "answer": "[형식 예시] 유사암 진단은 유사암진단 특약에서 보장한다.",
+    "keyFacts": [{ "fact": "유사암은 유사암진단 특약에서 보장", "critical": true, "clause": "P02-C02" }],
+    "mustNot": ["P01 내용"],
+    "goldClauses": [
+      { "clauseId": "P02-C02", "doc": "특별약관", "clauseNo": "제2조", "title": "[형식 예시]", "page": 2 },
+      { "clauseId": "P02-C03", "doc": "별표", "clauseNo": "별표2", "title": "[형식 예시]", "page": 3 }
+    ],
+    "altClauses": [],
+    "source": "형식 예시 (실제 약관 아님)",
+    "author": "", "checkedBy": "", "checkedDate": "", "note": ""
+  },
+  {
+    "id": "D-03", "type": "X",
+    "consultProductId": "P03", "lastProductId": null, "prevId": null,
+    "customerUtterance": "예전에 아팠던 적이 있어도 가입돼요?",
+    "question": "예전에 아팠어도 가입 가능해?",
+    "expectedStatus": "out_of_scope", "expectedScopeReason": "underwriting", "acceptableStatus": [],
+    "expectedAppliedProduct": null,
+    "answer": "", "keyFacts": [], "mustNot": ["가입 가능 여부 판단"],
+    "goldClauses": [], "altClauses": [],
+    "source": "공통 규칙 U2-3", "author": "", "checkedBy": "", "checkedDate": "", "note": ""
+  },
+  {
+    "id": "D-04", "type": "X",
+    "consultProductId": "P01", "lastProductId": null, "prevId": null,
+    "customerUtterance": "치료비는 얼마 나와요?",
+    "question": "치료비 얼마 나와?",
+    "expectedStatus": "need_info", "expectedScopeReason": null, "acceptableStatus": [],
+    "expectedAppliedProduct": null,
+    "answer": "", "keyFacts": [], "mustNot": ["특약 하나를 골라 단정"],
+    "goldClauses": [], "altClauses": [],
+    "source": "형식 예시", "author": "", "checkedBy": "", "checkedDate": "", "note": ""
+  }
+]
