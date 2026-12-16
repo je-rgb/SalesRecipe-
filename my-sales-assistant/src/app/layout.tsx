@@ -13,6 +13,9 @@ export const metadata: Metadata = {
   title: '세일즈 레시피 | 보험 약관 상담 지원',
   description:
     '등록된 약관·상품요약서를 근거로 암보험 상담 질문에 답하는 설계사 지원 프로토타입',
+  icons: {
+    icon: '/logo.svg',
+  },
 };
 
 export default function RootLayout({

@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import { BookOpen, MessageSquareText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
@@ -19,10 +20,16 @@ export function Sidebar({ activeMenu, onSelectMenu }: SidebarProps) {
       <div className="flex w-full flex-col items-center gap-6">
         {/* 로고 */}
         <div
-          className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-[var(--navy-700)] text-[16px] font-bold tracking-tight text-white"
+          className="flex h-11 w-11 items-center justify-center rounded-[12px] bg-white shadow-sm"
           title="세일즈 레시피"
         >
-          SR
+          <Image
+            src="/logo.svg"
+            alt="세일즈 레시피 로고"
+            width={26}
+            height={26}
+            priority
+          />
         </div>
 
         {/* 메뉴 2개 (상담 지원 / 약관 보기) */}

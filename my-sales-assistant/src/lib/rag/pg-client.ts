@@ -1,4 +1,5 @@
 import fs from 'fs';
+import os from 'os';
 import path from 'path';
 import { PGlite } from '@electric-sql/pglite';
 import { vector } from '@electric-sql/pglite-pgvector';
@@ -19,6 +20,28 @@ export function restoreEmptyDirs(dataDir: string): void {
 let dbInstance: PGlite | null = null;
 
 export function getDbPath(): string {
+  if (process.env.PGLITE_DATA_DIR) {
+    return process.env.PGLITE_DATA_DIR;
+  }
+  // Windows OneDrive 환경에서는 PGlite의 lock file(postmaster.pid) 생성이 권한 오류로 실패하므로
+  // 로컬 AppData 경로로 자동 전환 및 동기화합니다.
+  if (process.platform === 'win32' && process.cwd().includes('OneDrive')) {
+    const localDir = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'my-sales-assistant', 'pglite');
+    const repoDir = path.join(process.cwd(), '.data', 'pglite');
+    if (fs.existsSync(repoDir)) {
+      const repoVersion = path.join(repoDir, 'PG_VERSION');
+      const localVersion = path.join(localDir, 'PG_VERSION');
+      const needsSync =
+        !fs.existsSync(localVersion) ||
+        (fs.existsSync(repoVersion) && fs.statSync(repoVersion).mtimeMs > fs.statSync(localVersion).mtimeMs);
+
+      if (needsSync) {
+        fs.mkdirSync(localDir, { recursive: true });
+        fs.cpSync(repoDir, localDir, { recursive: true });
+      }
+    }
+    return localDir;
+  }
   return path.join(process.cwd(), '.data', 'pglite');
 }
 
@@ -33,6 +56,12 @@ export async function getDb(): Promise<PGlite> {
       fs.mkdirSync(dataDir, { recursive: true });
     }
     restoreEmptyDirs(dataDir);
+    const pidFile = path.join(dataDir, 'postmaster.pid');
+    if (fs.existsSync(pidFile)) {
+      try {
+        fs.unlinkSync(pidFile);
+      } catch {}
+    }
     dbInstance = new PGlite(dataDir, {
       extensions: { vector },
     });
